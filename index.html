@@ -1,377 +1,261 @@
-<!DOCTYPE html>
-<html lang="zh-TW">
+<!doctype html>
+<html lang="zh-Hant-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="查詢台股 ETF 配息，試算 54C 股利所得的二代健保補充保費與最大免扣張數。">
   <title>台股 ETF 股利與二代健保補充保費試算器</title>
-  <!-- 載入 Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- 載入 Google Fonts (Noto Sans TC 與 Inter) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#eff6ff',
-              100: '#dbeafe',
-              500: '#3b82f6',
-              600: '#2563eb',
-              700: '#1d4ed8',
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    /* 自定義滑桿樣式，提升跨瀏覽器與觸控體驗 */
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      background: transparent;
-      cursor: pointer;
+    :root {
+      color-scheme: light;
+      --canvas: #edf2f0;
+      --surface: #fff;
+      --ink: #182d29;
+      --muted: #506862;
+      --line: #d8e3de;
+      --teal: #126451;
+      --teal-dark: #0d5041;
+      --teal-soft: #e9f5ef;
+      --night: #122f2a;
+      --mint: #baf0d0;
+      --amber: #ffe0a3;
+      font-family: Inter, "Noto Sans TC", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
     }
-    input[type="range"]::-webkit-slider-runnable-track {
-      height: 8px;
-      border-radius: 9999px;
-      background: #e2e8f0;
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); }
+    button, input, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .65; }
+    a { color: var(--teal-dark); text-underline-offset: .2em; }
+    :focus-visible { outline: 3px solid #3a957b; outline-offset: 3px; }
+    [hidden], .hidden { display: none !important; }
+    .shell { width: min(calc(100% - 96px), 1680px); margin-inline: auto; }
+    .top { background: #f8fbf9; border-bottom: 1px solid var(--line); }
+    .top-inner { display: flex; justify-content: space-between; align-items: center; gap: 28px; padding-block: clamp(27px, 3.2vw, 53px); }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    h1 { max-width: 900px; font-size: clamp(1.8rem, 3.4vw, 3.5rem); font-weight: 800; line-height: 1.2; letter-spacing: -.047em; text-wrap: balance; }
+    .intro { margin-top: 12px; font-size: clamp(.92rem, 1.3vw, 1.06rem); color: var(--muted); line-height: 1.65; }
+    .rules { display: flex; flex: 0 0 auto; background: #e8f1ec; border: 1px solid var(--line); padding: 12px 0; border-radius: 14px; }
+    .rules > div { padding: 0 clamp(13px, 1.6vw, 26px); }
+    .rules > div + div { border-left: 1px solid #c5d8d0; }
+    .rules dt { font-size: .77rem; color: var(--muted); white-space: nowrap; }
+    .rules dd { margin-top: 4px; color: var(--teal-dark); font-size: clamp(1.05rem, 1.75vw, 1.52rem); font-weight: 800; white-space: nowrap; }
+    .workspace { display: grid; grid-template: "lookup inputs results" / minmax(0, 1.1fr) minmax(0, .94fr) minmax(0, 1fr); gap: clamp(15px, 1.6vw, 27px); align-items: start; padding-top: 28px; }
+    .panel { min-width: 0; border-radius: 18px; padding: clamp(18px, 1.9vw, 30px); }
+    .lookup, .inputs { background: var(--surface); border: 1px solid var(--line); }
+    .lookup { grid-area: lookup; }
+    .inputs { grid-area: inputs; }
+    .results { grid-area: results; background: var(--night); color: #f4f9f6; position: sticky; top: 20px; }
+    .panel h2 { font-size: clamp(1.18rem, 1.6vw, 1.43rem); letter-spacing: -.025em; }
+    .help { color: var(--muted); font-size: .87rem; line-height: 1.62; margin-top: 6px; }
+    .search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 15px; }
+    .control, textarea { width: 100%; min-width: 0; border: 1px solid #b8ccc4; border-radius: 10px; background: #fafcfb; color: var(--ink); }
+    .control { height: 46px; padding: 0 13px; font-weight: 650; }
+    .button { min-height: 39px; border-radius: 9px; padding: 8px 12px; border: 1px solid var(--line); background: #fff; color: var(--teal-dark); font-size: .86rem; font-weight: 700; }
+    .primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+    .button:hover { background: var(--teal-soft); }
+    .primary:hover { background: var(--teal-dark); }
+    .chip-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .quick-list { margin-top: 12px; }
+    .chip { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 7px; min-height: 33px; padding: 4px 9px; font-size: .81rem; font-weight: 650; }
+    .chip:hover { border-color: #81ad9e; background: var(--teal-soft); }
+    .chip[aria-pressed="true"] { border-color: var(--teal); background: var(--teal); color: #fff; }
+    .notice { margin-top: 16px; border: 1px solid var(--line); border-radius: 10px; background: #f3f7f5; padding: 12px; font-size: .84rem; line-height: 1.62; overflow-wrap: anywhere; }
+    .notice[data-state="success"] { background: var(--teal-soft); border-color: #b9ddcb; }
+    .notice[data-state="warn"], .notice[data-state="pending"] { background: #fff5e3; border-color: #eed6a5; }
+    .notice-title { font-size: .94rem; color: var(--ink); font-weight: 750; }
+    .notice-copy { margin-top: 4px; }
+    .notice-pending { font-weight: 700; color: #774c13; margin-top: 4px; }
+    .history, .parser { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); }
+    .history h3, .field-label, .ratio-title { font-size: .9rem; font-weight: 700; }
+    .periods { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr)); gap: 7px; margin-top: 8px; }
+    .quarter-btn { min-width: 0; border-radius: 9px; border: 1px solid var(--line); background: #f8fbf9; color: var(--ink); text-align: left; padding: 9px; font-size: .78rem; line-height: 1.5; }
+    .quarter-btn:hover, .quarter-btn[aria-pressed="true"] { background: var(--teal-soft); border-color: #6b9e8a; }
+    .quarter-btn .period { display: block; font-size: .84rem; font-weight: 750; }
+    .quarter-btn .period-status { display: block; color: var(--muted); font-size: .74rem; margin-bottom: 4px; }
+    .parser-toggle { width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    #parserArrow { font-size: .76rem; flex-shrink: 0; color: var(--muted); }
+    .parser-panel { padding-top: 12px; }
+    .parser-head, .parser-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .parser-actions { justify-content: flex-end; margin-top: 9px; }
+    textarea { display: block; padding: 10px 12px; min-height: 95px; resize: vertical; margin-top: 8px; font-size: .88rem; line-height: 1.55; }
+    .feedback { color: var(--muted); font-size: .81rem; margin-top: 8px; line-height: 1.5; }
+    .feedback .warning { color: #835518; }
+    .feedback .error { color: #9f3730; }
+    .feedback .success { color: var(--teal-dark); }
+    .parameters { display: grid; gap: 14px; margin-top: 16px; }
+    .field-label { display: block; }
+    .equiv { font-size: .75rem; color: var(--muted); margin-left: 5px; font-weight: 400; }
+    .number { position: relative; margin-top: 6px; }
+    .number .control { padding-right: 45px; font-size: 1.14rem; }
+    .unit { color: var(--muted); font-size: .84rem; position: absolute; right: 13px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+    input[type="number"] { appearance: textfield; }
+    input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+    .ratio { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .ratio-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(82px, 104px); align-items: center; gap: 10px; }
+    .ratio-head .number { margin: 0; }
+    .ratio-head .control { color: var(--teal-dark); }
+    .ratio .chip-row { margin-top: 12px; }
+    .ratio input[type="range"] { display: block; width: 100%; margin: 13px 0 2px; height: 25px; accent-color: var(--teal); cursor: pointer; }
+    .ticks { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
+    .result-key { margin-top: 17px; padding: 13px 0 16px; border-bottom: 1px solid #406157; }
+    .result-key dt { color: #c8dfd5; font-size: .89rem; }
+    #netDiv { display: block; color: var(--mint); font-weight: 800; font-size: clamp(1.8rem, 3.3vw, 3.55rem); letter-spacing: -.055em; line-height: 1.2; margin-top: 3px; overflow-wrap: anywhere; }
+    .result-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 0; border-bottom: 1px solid #36564d; font-size: .89rem; }
+    .result-list dt { color: #d5e6de; }
+    .result-list dd { text-align: right; font-weight: 750; overflow-wrap: anywhere; min-width: 0; }
+    #nhiFee[data-state="due"] { color: var(--amber); }
+    #nhiFee[data-state="exempt"] { color: var(--mint); }
+    .threshold { margin-top: 16px; background: #1c4137; border: 1px solid #40665a; border-radius: 11px; padding: 13px; }
+    .threshold h3 { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; color: #e8f8ed; font-size: .9rem; }
+    #maxLots { font-size: clamp(1.3rem, 2.2vw, 1.9rem); color: var(--mint); overflow-wrap: anywhere; }
+    .threshold[data-state="due"] #maxLots { color: var(--amber); }
+    #thresholdInfo { color: #d3e7dd; font-size: .83rem; line-height: 1.6; margin-top: 5px; }
+    .footer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 20px; margin-block: 21px 30px; }
+    .notes { color: var(--muted); font-size: .84rem; line-height: 1.65; }
+    .sources { display: flex; flex-wrap: wrap; margin-top: 6px; gap: 4px 15px; }
+    .support { display: inline-flex; align-items: center; text-decoration: none; gap: 8px; white-space: nowrap; }
+    .toast { position: fixed; inset: auto 12px 20px; width: max-content; max-width: calc(100% - 24px); margin-inline: auto; z-index: 2; background: var(--night); color: #fff; border-radius: 9px; padding: 8px 13px; font-size: .83rem; transition: opacity .15s ease; }
+    .opacity-0 { opacity: 0; pointer-events: none; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    @media (max-width: 1120px) {
+      .shell { width: min(calc(100% - 56px), 1680px); }
+      .workspace { grid-template-areas: "lookup inputs" "lookup results"; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .results { position: static; }
     }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      margin-top: -6px;
-      background-color: #2563eb;
-      height: 20px;
-      width: 20px;
-      border-radius: 50%;
-      border: 2px solid #ffffff;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-      transition: transform 0.15s ease, background-color 0.15s ease;
+    @media (max-width: 710px) {
+      .shell { width: calc(100% - 32px); }
+      .top-inner { align-items: flex-start; flex-direction: column; gap: 16px; }
+      .rules dd { font-size: 1.1rem; }
+      .workspace { grid-template: "lookup" "inputs" "results" / minmax(0, 1fr); padding-top: 17px; }
+      .footer { grid-template-columns: minmax(0, 1fr); justify-items: start; }
     }
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.15);
-      background-color: #1d4ed8;
-    }
-    input[type="range"]:focus::-webkit-slider-thumb {
-      outline: 3px solid rgba(37, 99, 235, 0.3);
-    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-900 antialiased min-h-screen py-6 px-4 sm:py-10">
-
-  <div class="max-w-xl mx-auto space-y-6">
-
-    <!-- 主試算卡片 -->
-    <main class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-      <!-- 頂部標題區塊 -->
-      <div class="bg-gradient-to-r from-slate-900 to-slate-800 px-6 py-6 text-white">
-        <div class="flex items-center gap-2.5 mb-1.5">
-          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-400/30">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-          </span>
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">台股 ETF 股利與二代健保試算器</h1>
-        </div>
-        <p class="text-slate-300 text-sm">快速計算單次配息實領金額，精準掌握避開 2.11% 補充保費的安全張數門檻。</p>
+<body>
+  <header class="top">
+    <div class="shell top-inner">
+      <div>
+        <h1>台股 ETF 股利與二代健保試算器</h1>
+        <p class="intro">查詢配息、試算單次補充保費與最大免扣張數。</p>
       </div>
+      <dl class="rules" aria-label="補充保費規則">
+        <div><dt>單次 54C 扣費門檻</dt><dd>NT$20,000</dd></div>
+        <div><dt>補充保費率</dt><dd>2.11%</dd></div>
+      </dl>
+    </div>
+  </header>
 
-      <!-- 表單輸入區塊 -->
-      <div class="p-6 space-y-5">
-
-        <!-- 0. 股票/ETF 代號自動查詢區塊 -->
-        <div class="bg-blue-50/70 rounded-xl p-4 border border-blue-200/80 space-y-3">
-          <div class="flex items-center justify-between">
-            <label for="stockIdInput" class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-              <span>🔍 查詢股票 / ETF 最新配息</span>
-            </label>
-            <span class="text-xs text-slate-500">資料來源：FinMind 公開資料庫</span>
-          </div>
-
-          <!-- 輸入框與查詢按鈕 -->
-          <div class="flex gap-2">
-            <input
-              type="text"
-              id="stockIdInput"
-              value="00919"
-              placeholder="輸入代號，如 00919 或 2330"
-              maxlength="10"
-              class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base font-bold uppercase text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
-            >
-            <button
-              type="button"
-              id="fetchBtn"
-              class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm px-4 py-2 rounded-xl shadow-sm transition cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <span id="fetchBtnText">查詢最新資料</span>
-            </button>
-          </div>
-
-          <!-- 快速點擊標籤 -->
-          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span class="text-xs text-slate-500 mr-0.5">熱門 ETF：</span>
-            <button type="button" data-ticker="00919" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00919</button>
-            <button type="button" data-ticker="00878" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00878</button>
-            <button type="button" data-ticker="0056" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">0056</button>
-            <button type="button" data-ticker="00929" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00929</button>
-            <button type="button" data-ticker="00713" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00713</button>
-            <button type="button" data-ticker="00940" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00940</button>
-          </div>
-
-          <!-- 查詢狀態與資料基準提示 -->
-          <div id="fetchStatus" class="text-xs leading-relaxed text-slate-600 bg-white/80 rounded-lg p-2.5 border border-blue-100 hidden">
-          </div>
-
-          <!-- 歷史/各季配息組成快速切換區塊（當選取 00878 或 00919 時顯示） -->
-          <div id="quarterSelectorWrap" class="hidden pt-2 border-t border-blue-200/60 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-700">📅 2026 年各季配息紀錄切換（點選帶入真實數據）：</span>
-            </div>
-            <div id="quarterButtons" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
-          </div>
-
-          <!-- 貼上投信公告文字自動解析功能（可收合/展開） -->
-          <div class="pt-2 border-t border-blue-200/60">
-            <button
-              type="button"
-              id="toggleParserBtn"
-              aria-expanded="false"
-              class="w-full flex items-center justify-between text-left text-xs font-bold text-blue-700 hover:text-blue-800 py-1.5 px-2.5 rounded-lg bg-white/90 border border-blue-200 hover:border-blue-300 transition cursor-pointer"
-            >
-              <span class="flex items-center gap-1.5">
-                <span>📋 貼上投信公告文字，自動抓取 54C 比例</span>
-              </span>
-              <span id="parserArrow" class="text-[10px] text-slate-500 transition-transform duration-200">▼ 展開</span>
-            </button>
-
-            <div id="parserPanel" class="hidden mt-2.5 bg-white rounded-xl p-3 border border-blue-200/80 space-y-2.5 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs text-slate-600">從新聞或投信公告複製「收益分配組成」貼入下方：</span>
-                <button
-                  type="button"
-                  id="fillSampleNoticeBtn"
-                  class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 underline cursor-pointer shrink-0 ml-2"
-                >
-                  填入範例測試
-                </button>
-              </div>
-              <textarea
-                id="noticeTextarea"
-                rows="3"
-                placeholder="例如：本次配息 1.25 元，收益分配組成：已實現資本利得 92.00%、股利所得（54C）7.78%、海外營利所得 0.22%..."
-                class="w-full rounded-lg border border-slate-300 bg-slate-50/60 p-2.5 text-xs text-slate-800 focus:bg-white focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
-              ></textarea>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div id="parserFeedback" class="text-xs text-slate-500 flex-1">
-                  支援自動辨識「股利所得 / 54C」與「每股配息金額」。
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    id="clearNoticeBtn"
-                    class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
-                  >
-                    清除
-                  </button>
-                  <button
-                    type="button"
-                    id="parseNoticeBtn"
-                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-sm transition cursor-pointer"
-                  >
-                    一鍵解析並帶入
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 1. 持有張數與 2. 每股配息並排（手機版自動堆疊） -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <!-- 持有張數 -->
-          <div>
-            <label for="shares" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              持有張數 <span class="text-xs font-normal text-slate-500">(1張 = 1,000股)</span>
-            </label>
-            <div class="relative">
-              <input
-                type="number"
-                id="shares"
-                value="100"
-                min="0"
-                step="0.001"
-                inputmode="decimal"
-                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
-              >
-              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 pointer-events-none">張</span>
-            </div>
-          </div>
-
-          <!-- 每股配息金額 -->
-          <div>
-            <label for="dividend" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              本次每股配息金額
-            </label>
-            <div class="relative">
-              <input
-                type="number"
-                id="dividend"
-                value="1.25"
-                min="0"
-                step="0.01"
-                inputmode="decimal"
-                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
-              >
-              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 pointer-events-none">元</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. 54C 股利所得占比拉桿、精準數字輸入框與情境模擬按鈕 -->
-        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/60 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <label for="taxableRatioInput" class="text-sm font-bold text-slate-800">
-                54C 股利所得占比（%）
-              </label>
-              <div class="text-xs text-slate-500 mt-0.5">
-                其他配息占比：<strong id="exemptRatioDisplay" class="text-emerald-600 font-bold">92.22%</strong>
-              </div>
-            </div>
-            <!-- 支援小數點兩位的精準輸入框 -->
-            <div class="relative w-28">
-              <input
-                type="number"
-                id="taxableRatioInput"
-                value="7.78"
-                min="0"
-                max="100"
-                step="0.01"
-                inputmode="decimal"
-                class="w-full rounded-xl border border-blue-300 bg-white px-3 py-1.5 pr-7 text-right text-base font-bold text-blue-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
-              >
-              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">%</span>
-            </div>
-          </div>
-
-          <!-- 一鍵情境模擬快速切換按鈕（針對 54C 占比） -->
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-xs text-slate-500 mr-0.5">54C 情境模擬：</span>
-            <button type="button" data-tax-ratio="0" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">0% 54C</button>
-            <button type="button" data-tax-ratio="10" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">10% 54C</button>
-            <button type="button" data-tax-ratio="30" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">30% 54C</button>
-            <button type="button" data-tax-ratio="50" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">50% 54C</button>
-            <button type="button" data-tax-ratio="100" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">100% 54C</button>
-          </div>
-
-          <input
-            type="range"
-            id="taxableRatioSlider"
-            min="0"
-            max="100"
-            step="0.01"
-            value="7.78"
-            class="w-full my-1"
-          >
-
-          <div class="flex justify-between text-xs text-slate-400">
-            <span>0% (全數免計健保)</span>
-            <span>50%</span>
-            <span>100% (全數應計健保)</span>
-          </div>
-
-          <p class="text-xs text-slate-500 leading-relaxed flex items-start gap-1.5 pt-1">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-            <span>本工具試算 <strong>54C 股利所得</strong>的補充保費。配息若含國內利息所得，須依利息所得規則另行判斷。當期配息組成可至<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline hover:text-blue-800">公開資訊觀測站</a>查詢。</span>
-          </p>
-        </div>
-
-        <!-- 4. 安全張數門檻提示橫幅 -->
-        <div id="thresholdBanner" class="rounded-xl bg-blue-50 border border-blue-200/80 p-4 flex items-start gap-3 transition-colors">
-          <div id="thresholdIcon" class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">
-            💡
-          </div>
-          <div id="thresholdInfo" class="text-sm text-blue-950 leading-relaxed">
-            計算中...
-          </div>
-        </div>
-
-        <!-- 5. 試算結果明細卡片 -->
-        <div class="rounded-xl bg-slate-900 text-white p-5 space-y-3.5 shadow-inner">
-          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-800">
-            單次配息試算明細
-          </div>
-
-          <div class="flex justify-between items-center text-sm">
-            <span class="text-slate-300">配息總金額</span>
-            <span id="totalDiv" class="font-semibold text-white">0 元</span>
-          </div>
-
-          <div class="flex justify-between items-center text-sm">
-            <span class="text-slate-300">其他配息 <span class="text-xs text-slate-400">（54C 以外）</span></span>
-            <span id="exemptAmt" class="font-medium text-emerald-400">0 元</span>
-          </div>
-
-          <div class="flex justify-between items-center text-sm">
-            <span class="text-slate-300">54C 應計二代健保所得</span>
-            <span id="taxableAmt" class="font-medium text-amber-300">0 元</span>
-          </div>
-
-          <div class="flex justify-between items-center text-sm">
-            <span class="text-slate-300 flex items-center gap-1.5">
-              二代健保補充保費 <span class="text-xs px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">2.11%</span>
-            </span>
-            <span id="nhiFee" class="font-bold text-emerald-400">0 元</span>
-          </div>
-
-          <div class="pt-3.5 border-t border-slate-700/80 flex justify-between items-baseline">
-            <span class="text-base font-bold text-slate-100">扣除保費後實領金額</span>
-            <span id="netDiv" class="text-2xl font-extrabold text-blue-400 tracking-tight">0 元</span>
-          </div>
-        </div>
-
+  <main class="shell workspace">
+    <section class="panel lookup" aria-labelledby="lookup-title">
+      <h2 id="lookup-title">查詢 ETF 與股票</h2>
+      <p class="help">輸入代號，或點選常用 ETF 帶入配息資料。</p>
+      <div class="search">
+        <label for="stockIdInput" class="sr-only">ETF 或股票代號</label>
+        <input id="stockIdInput" class="control" type="text" value="00878" placeholder="例如 00878、2330" autocomplete="off" autocapitalize="characters" maxlength="10">
+        <button id="fetchBtn" class="button primary" type="button"><span id="fetchBtnText">查詢配息</span></button>
       </div>
-    </main>
-
-    <!-- 6. 底部贊助區塊 -->
-    <section class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/80 p-6 text-center shadow-sm">
-      <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-100 text-amber-600 mb-2 text-lg">
-        ☕
+      <div class="chip-row quick-list" aria-label="常用 ETF">
+        <button class="chip quick-ticker" type="button" data-ticker="00919" aria-pressed="false">00919</button>
+        <button class="chip quick-ticker" type="button" data-ticker="00878" aria-pressed="false">00878</button>
+        <button class="chip quick-ticker" type="button" data-ticker="0056" aria-pressed="false">0056</button>
+        <button class="chip quick-ticker" type="button" data-ticker="00929" aria-pressed="false">00929</button>
+        <button class="chip quick-ticker" type="button" data-ticker="00713" aria-pressed="false">00713</button>
+        <button class="chip quick-ticker" type="button" data-ticker="00940" aria-pressed="false">00940</button>
       </div>
-      <h2 class="text-base font-bold text-amber-950">這個小工具幫你省下計算時間了嗎？</h2>
-      <p class="text-xs sm:text-sm text-amber-800/90 mt-1 max-w-md mx-auto">
-        如果對你的存股與領息配置有幫助，歡迎請開發者喝杯咖啡，支持我持續維護與開發更多免費理財工具！
-      </p>
-      <div class="mt-4">
-        <a
-          href="https://portaly.cc/"
-          target="_blank"
-          rel="noopener noreferrer"
-          onclick="showToast(event)"
-          class="inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-sm px-6 py-3 rounded-xl shadow-sm hover:shadow transition cursor-pointer"
-        >
-          <span>請我喝杯咖啡</span>
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-        </a>
+      <div id="fetchStatus" class="notice hidden" role="status"></div>
+      <div id="quarterSelectorWrap" class="history hidden">
+        <h3>配息紀錄</h3>
+        <div id="quarterButtons" class="periods"></div>
+      </div>
+      <div class="parser">
+        <button id="toggleParserBtn" class="button parser-toggle" type="button" aria-expanded="false" aria-controls="parserPanel">
+          <span>貼上投信公告，自動帶入</span><span id="parserArrow" aria-hidden="true">展開</span>
+        </button>
+        <div id="parserPanel" class="parser-panel hidden">
+          <div class="parser-head">
+            <label class="field-label" for="noticeTextarea">投信公告文字</label>
+            <button id="fillSampleNoticeBtn" class="button" type="button">帶入範例</button>
+          </div>
+          <textarea id="noticeTextarea" placeholder="例如「每股配息 1.25 元，股利所得（54C）7.78%」"></textarea>
+          <p id="parserFeedback" class="feedback" role="status">可辨識 54C 股利所得占比及每股配息。</p>
+          <div class="parser-actions">
+            <button id="clearNoticeBtn" class="button" type="button">清空</button>
+            <button id="parseNoticeBtn" class="button primary" type="button">解析並帶入</button>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 免責聲明頁尾 -->
-    <footer class="text-center text-xs text-slate-400 leading-relaxed px-2 pb-4">
-      註：依全民健康保險法規定，單次給付「股利所得（54C）」達新台幣 20,000 元（含）以上，需就源扣繳 2.11% 二代健保補充保費，計費金額以 1,000 萬元為上限，保費四捨五入至元。實際股利所得與扣繳金額以收益分配通知書為準。<br><a class="underline" href="https://www.nhi.gov.tw/ch/cp-4516-74b0f-2613-1.html">健保署計算公式</a> · <a class="underline" href="https://www.nhi.gov.tw/ch/cp-2947-71ec6-3150-1.html">保費進位規則</a>
-    </footer>
+    <section class="panel inputs" aria-labelledby="input-title">
+      <h2 id="input-title">輸入試算條件</h2>
+      <p class="help">用一檔 ETF 的單次配息資料試算。</p>
+      <div class="parameters">
+        <div>
+          <label class="field-label" for="shares">持有張數 <span class="equiv">1 張＝1,000 股</span></label>
+          <div class="number"><input class="control" id="shares" type="number" value="100" min="0" step="0.001" inputmode="decimal"><span class="unit" aria-hidden="true">張</span></div>
+        </div>
+        <div>
+          <label class="field-label" for="dividend">每股配息</label>
+          <div class="number"><input class="control" id="dividend" type="number" value="1.25" min="0" step="any" inputmode="decimal"><span class="unit" aria-hidden="true">元</span></div>
+        </div>
+      </div>
+      <div class="ratio">
+        <div class="ratio-head">
+          <div>
+            <label class="ratio-title" for="taxableRatioInput">54C 股利所得占比</label>
+            <p class="help">其他配息占比 <strong id="exemptRatioDisplay">92.22%</strong></p>
+          </div>
+          <div class="number"><input class="control" id="taxableRatioInput" type="number" value="7.78" min="0" max="100" step="any" inputmode="decimal" aria-describedby="ratio-unit"><span class="unit" id="ratio-unit">%</span></div>
+        </div>
+        <div class="chip-row" aria-label="54C 占比情境">
+          <button class="chip preset-ratio" type="button" data-tax-ratio="0" aria-pressed="false">0%</button>
+          <button class="chip preset-ratio" type="button" data-tax-ratio="10" aria-pressed="false">10%</button>
+          <button class="chip preset-ratio" type="button" data-tax-ratio="30" aria-pressed="false">30%</button>
+          <button class="chip preset-ratio" type="button" data-tax-ratio="50" aria-pressed="false">50%</button>
+          <button class="chip preset-ratio" type="button" data-tax-ratio="100" aria-pressed="false">100%</button>
+        </div>
+        <label class="sr-only" for="taxableRatioSlider">調整 54C 股利所得占比</label>
+        <input id="taxableRatioSlider" type="range" min="0" max="100" step="0.01" value="7.78">
+        <div class="ticks" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+      </div>
+    </section>
 
-  </div>
+    <section class="panel results" aria-labelledby="results-title">
+      <h2 id="results-title">單次試算結果</h2>
+      <dl class="result-key">
+        <div><dt>扣除補充保費後</dt><dd id="netDiv">—</dd></div>
+      </dl>
+      <dl class="result-list">
+        <div><dt>配息總額</dt><dd id="totalDiv">—</dd></div>
+        <div><dt>其他配息</dt><dd id="exemptAmt">—</dd></div>
+        <div><dt>54C 股利所得</dt><dd id="taxableAmt">—</dd></div>
+        <div><dt>二代健保補充保費</dt><dd id="nhiFee">—</dd></div>
+      </dl>
+      <div id="thresholdBanner" class="threshold" role="status">
+        <h3>最大免扣張數 <strong id="maxLots">—</strong></h3>
+        <p id="thresholdInfo">輸入配息條件後即時更新。</p>
+      </div>
+    </section>
+  </main>
 
-  <!-- 預覽提示訊息框（無侵入式 Toast） -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 whitespace-nowrap">
-    正式上線時，此按鈕將導向你的 Portaly 贊助頁面！
-  </div>
+  <footer class="shell footer">
+    <div class="notes">
+      <p>單次 54C 股利所得達 NT$20,000（含）時，以適用費基乘以 2.11%，計費上限 NT$1,000 萬，保費四捨五入至元。國內利息所得另依利息所得規則計算，實際扣費以收益分配通知書為準。</p>
+      <div class="sources">
+        <a href="https://www.nhi.gov.tw/ch/cp-4516-74b0f-2613-1.html">健保署計算公式</a>
+        <a href="https://www.nhi.gov.tw/ch/cp-2947-71ec6-3150-1.html">保費進位規則</a>
+        <a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer">公開資訊觀測站</a>
+      </div>
+    </div>
+    <a class="button support" href="https://portaly.cc/" target="_blank" rel="noopener noreferrer" onclick="showToast(event)">請我喝杯咖啡 <span aria-hidden="true">↗</span></a>
+  </footer>
+  <div id="toast" class="toast opacity-0" role="status">已開啟 Portaly。</div>
 
   <script>
     // 取得 DOM 元素
@@ -396,6 +280,8 @@
     const exemptRatioDisplay = document.getElementById('exemptRatioDisplay');
     const thresholdBanner = document.getElementById('thresholdBanner');
     const thresholdInfo = document.getElementById('thresholdInfo');
+    const maxLots = document.getElementById('maxLots');
+    const nhiEl = document.getElementById('nhiFee');
 
     /**
      * 內建 2026 年真實各季配息與組成資料庫（00878 與 00919）
@@ -493,25 +379,13 @@
       // 渲染季度切換按鈕列
       quarterSelectorWrap.classList.remove('hidden');
       quarterButtons.innerHTML = etf.records.map((rec, idx) => {
-        const isActive = idx === recordIndex;
-        const activeClass = isActive
-          ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
-          : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400';
-        const subBadgeClass = isActive
-          ? 'bg-blue-500 text-white'
-          : (rec.status === 'pending' ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800');
-
-        return `
-          <button type="button" data-q-idx="${idx}" class="quarter-btn flex flex-col items-start p-2.5 rounded-xl border text-left transition cursor-pointer ${activeClass}">
-            <div class="flex items-center justify-between w-full gap-1">
-              <span class="text-xs font-bold">${rec.label}</span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold ${subBadgeClass}">${rec.badge}</span>
-            </div>
-            <div class="text-xs mt-1 opacity-90">
-              配 <strong>${rec.dividend === null ? '待公告' : rec.dividend + ' 元'}</strong>｜54C <strong>${rec.taxableRatio === null ? '待公告' : rec.taxableRatio + '%'}</strong>
-            </div>
-          </button>
-        `;
+        const amount = rec.dividend === null ? '待公告' : rec.dividend + ' 元';
+        const ratio = rec.taxableRatio === null ? '待公告' : rec.taxableRatio + '%';
+        return `<button type="button" data-q-idx="${idx}" class="quarter-btn" aria-pressed="${idx === recordIndex}">
+          <span class="period">${rec.label}</span>
+          <span class="period-status">${rec.badge}</span>
+          <span>配息 ${amount}<br>54C ${ratio}</span>
+        </button>`;
       }).join('');
 
       // 綁定季度按鈕點擊事件
@@ -524,14 +398,14 @@
 
       // 顯示狀態提示卡片
       const pendingHtml = record.pendingBanner
-        ? `<div class="my-1.5"><span class="inline-block px-2.5 py-1 rounded-md text-xs font-bold bg-orange-100 text-orange-800 border border-orange-300">${record.pendingBanner}</span></div>`
+        ? `<div class="notice-pending">${record.pendingBanner}</div>`
         : '';
 
       showFetchStatus(
-        `<div class="font-bold text-slate-900 text-sm">${stockId} ${etf.name}｜${record.label}</div>
+        `<div class="notice-title">${stockId} ${etf.name}｜${record.label}</div>
          ${pendingHtml}
-         <div class="text-slate-700 mt-1">${record.detail}</div>
-         <div class="mt-1">請以投信當期公告及收益分配通知書為準。</div>`,
+         <div class="notice-copy">${record.detail}</div>
+         <div class="notice-copy">請以投信當期公告及收益分配通知書為準。</div>`,
         record.status === 'pending' ? 'pending' : 'success'
       );
 
@@ -588,7 +462,7 @@
               taxableRatio: entry.taxableRatio,
               pendingBanner: entry.status === 'pending'
                 ? announcement + ' 可自行輸入 54C 占比進行情境試算。' : '',
-              detail: `${entry.exDate} 除息，${amount}${ratioNote}。<br><a href="${disclosureUrl}" target="_blank" rel="noopener noreferrer" class="underline">查看證交所配息與組成</a>`
+              detail: `${entry.exDate} 除息，${amount}${ratioNote}。<br><a href="${disclosureUrl}" target="_blank" rel="noopener noreferrer">查看證交所配息與組成</a>`
             };
             etf.records = [published, ...etf.records.filter(record => record.id !== period)];
           }
@@ -610,14 +484,8 @@
       stockIdInput.value = stockId;
 
       // 更新熱門 ETF 按鈕高亮
-      document.querySelectorAll('.quick-ticker').forEach(btn => {
-        if (btn.getAttribute('data-ticker') === stockId) {
-          btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
-          btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
-        } else {
-          btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
-          btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
-        }
+      document.querySelectorAll('.quick-ticker').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.ticker === stockId));
       });
 
       // 1. 優先檢查內建 2026 真實資料庫（00878 / 00919）
@@ -643,7 +511,7 @@
         ratioReason = `已自動帶入歷史 54C 股利所得占比參考值 <strong>${targetTaxableRatio}%</strong>（${etfProfile.note}）。`;
       } else if (stockId.startsWith('00')) {
         targetTaxableRatio = 50;
-        ratioReason = `偵測為 ETF 代號，暫帶入預設 54C 占比 <strong>50%</strong>，建議至投信官網或<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline">公開資訊觀測站</a>確認當期 54C 比例後微調。`;
+        ratioReason = `偵測為 ETF 代號，暫帶入預設 54C 占比 <strong>50%</strong>，建議至投信官網或<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer">公開資訊觀測站</a>確認當期 54C 比例後微調。`;
       } else {
         targetTaxableRatio = 100;
         ratioReason = `一般個股無平準金/資本利得免稅項目（<strong>54C 占比 100%</strong>，全數計入二代健保補充保費計算）。`;
@@ -676,8 +544,8 @@
           dividendInput.value = latest.totalCash;
           const dateLabel = latest.exDate ? `（除息日：${latest.exDate}）` : '';
           showFetchStatus(
-            `<div class="font-bold text-slate-900 text-sm">${displayName}｜最新配息 ${latest.totalCash} 元${dateLabel}</div>
-             <div class="mt-1">${ratioReason}</div>`,
+            `<div class="notice-title">${displayName}｜最新配息 ${latest.totalCash} 元${dateLabel}</div>
+             <div class="notice-copy">${ratioReason}</div>`,
             'success'
           );
         } else {
@@ -685,8 +553,8 @@
             dividendInput.value = etfProfile.fallbackDiv;
           }
           showFetchStatus(
-            `<div class="font-bold text-slate-900 text-sm">${displayName}｜查無近期 API 配息紀錄</div>
-             <div class="mt-1">公開資料庫暫無近期現金股利紀錄，已保留參考數值，請手動確認「本次每股配息金額」。<br>${ratioReason}</div>`,
+            `<div class="notice-title">${displayName}｜查無近期 API 配息紀錄</div>
+             <div class="notice-copy">公開資料庫暫無近期現金股利紀錄，已保留參考數值，請手動確認「本次每股配息金額」。<br>${ratioReason}</div>`,
             'info'
           );
         }
@@ -695,8 +563,8 @@
           dividendInput.value = etfProfile.fallbackDiv;
         }
         showFetchStatus(
-          `<div class="font-bold text-slate-900 text-sm">${displayName}｜外部資料庫連線受限</div>
-           <div class="mt-1">目前無法連線至 FinMind API，已帶入參考數值，請手動輸入「本次每股配息金額」。<br>${ratioReason}</div>`,
+          `<div class="notice-title">${displayName}｜外部資料庫連線受限</div>
+           <div class="notice-copy">目前無法連線至 FinMind API，已帶入參考數值，請手動輸入「本次每股配息金額」。<br>${ratioReason}</div>`,
           'warn'
         );
       } finally {
@@ -710,33 +578,15 @@
      */
     function setLoading(isLoading) {
       fetchBtn.disabled = isLoading;
-      fetchBtnText.textContent = isLoading ? '查詢中...' : '查詢最新資料';
+      fetchBtnText.textContent = isLoading ? '查詢中…' : '查詢配息';
     }
 
     /**
      * 顯示查詢狀態與免稅佔比說明框
      */
     function showFetchStatus(htmlMsg, type = 'info') {
-      fetchStatus.classList.remove(
-        'hidden',
-        'border-blue-100',
-        'border-emerald-200',
-        'border-amber-200',
-        'border-orange-300',
-        'bg-white/80',
-        'bg-emerald-50/70',
-        'bg-amber-50/70',
-        'bg-orange-50/90'
-      );
-      if (type === 'success') {
-        fetchStatus.classList.add('border-emerald-200', 'bg-emerald-50/70');
-      } else if (type === 'pending') {
-        fetchStatus.classList.add('border-orange-300', 'bg-orange-50/90');
-      } else if (type === 'warn') {
-        fetchStatus.classList.add('border-amber-200', 'bg-amber-50/70');
-      } else {
-        fetchStatus.classList.add('border-blue-100', 'bg-white/80');
-      }
+      fetchStatus.classList.remove('hidden');
+      fetchStatus.dataset.state = type;
       fetchStatus.innerHTML = htmlMsg;
     }
 
@@ -773,27 +623,18 @@
         for (const id of ['exemptAmt', 'taxableAmt', 'nhiFee', 'netDiv']) {
           document.getElementById(id).textContent = '—';
         }
-        document.querySelectorAll('.preset-ratio').forEach(button => {
-          button.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
-          button.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
-        });
-        thresholdBanner.className = 'rounded-xl bg-amber-50 border border-amber-200 p-4 flex items-start gap-3';
-        thresholdInfo.className = 'text-sm text-amber-950 leading-relaxed';
+        document.querySelectorAll('.preset-ratio').forEach(button => button.setAttribute('aria-pressed', 'false'));
+        delete nhiEl.dataset.state;
+        thresholdBanner.dataset.state = 'pending';
+        maxLots.textContent = '—';
         thresholdInfo.textContent = '請輸入每股配息與 54C 股利所得占比，即可試算補充保費和最大免扣張數。';
         return;
       }
 
       // 同步非 54C 百分比顯示與情境按鈕高亮狀態
       exemptRatioDisplay.textContent = exemptPct.toFixed(2).replace(/\.00$/, '') + '%';
-      document.querySelectorAll('.preset-ratio').forEach(btn => {
-        const btnRatio = parseFloat(btn.getAttribute('data-tax-ratio'));
-        if (Math.abs(btnRatio - taxablePct) < 0.001) {
-          btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
-          btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
-        } else {
-          btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
-          btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
-        }
+      document.querySelectorAll('.preset-ratio').forEach(button => {
+        button.setAttribute('aria-pressed', String(Math.abs(Number(button.dataset.taxRatio) - taxablePct) < 0.001));
       });
 
       // 2. 計算各項金額
@@ -819,47 +660,30 @@
       document.getElementById('exemptAmt').textContent = formatMoney(exemptAmt);
       document.getElementById('taxableAmt').textContent = formatMoney(taxableAmt);
 
-      const nhiEl = document.getElementById('nhiFee');
-      if (nhiFee > 0) {
-        nhiEl.textContent = '-' + formatMoney(nhiFee, 1n);
-        nhiEl.className = 'font-bold text-orange-400';
-      } else {
-        nhiEl.textContent = '0 元 (免扣)';
-        nhiEl.className = 'font-bold text-emerald-400';
-      }
+      nhiEl.dataset.state = nhiFee > 0n ? 'due' : 'exempt';
+      nhiEl.textContent = nhiFee > 0n ? '−' + formatMoney(nhiFee, 1n) : '0 元（免扣）';
 
       document.getElementById('netDiv').textContent = formatMoney(netDiv);
 
       // 5. 反推安全張數門檻並更新橫幅
       if (incomePerShare === 0n) {
-        thresholdBanner.className = 'rounded-xl bg-emerald-50 border border-emerald-200/80 p-4 flex items-start gap-3 transition-colors';
-        thresholdInfo.className = 'text-sm text-emerald-950 leading-relaxed';
-        thresholdInfo.innerHTML = '目前設定下，每股 54C 股利所得為 0 元，<strong>免扣張數不限</strong>。';
-      } else {
-        const maxSafeShares = (threshold - 1n) / (incomePerShare * 1_000n);
-
-        if (taxableAmt >= threshold) {
-          thresholdBanner.className = 'rounded-xl bg-orange-50 border border-orange-200/80 p-4 flex items-start gap-3 transition-colors';
-          thresholdInfo.className = 'text-sm text-orange-950 leading-relaxed';
-          thresholdInfo.innerHTML = `⚠️ 已達扣費門檻！依目前 54C 占比（${taxablePct}%），單次領息最多持有 <strong class="underline decoration-orange-400">${maxSafeShares.toLocaleString()} 張</strong> 可免扣補充保費；從第 <strong>${(maxSafeShares + 1n).toLocaleString()} 張</strong> 起按適用費基扣繳 2.11%。`;
-        } else {
-          thresholdBanner.className = 'rounded-xl bg-blue-50 border border-blue-200/80 p-4 flex items-start gap-3 transition-colors';
-          thresholdInfo.className = 'text-sm text-blue-950 leading-relaxed';
-          thresholdInfo.innerHTML = `✅ 目前在安全範圍內！依此 54C 占比（${taxablePct}%），單次領息最多可持有 <strong class="text-blue-700 font-bold">${maxSafeShares.toLocaleString()} 張</strong>（54C 所得未滿 2 萬元）免扣補充保費；第 <strong>${(maxSafeShares + 1n).toLocaleString()} 張</strong> 起將開始扣繳。`;
-        }
+        thresholdBanner.dataset.state = 'exempt';
+        maxLots.textContent = '不限';
+        thresholdInfo.textContent = '每股 54C 股利所得為 0 元。';
+        return;
       }
+      const maxSafeShares = (threshold - 1n) / (incomePerShare * 1_000n);
+      const isDue = taxableAmt >= threshold;
+      thresholdBanner.dataset.state = isDue ? 'due' : 'exempt';
+      maxLots.textContent = `${maxSafeShares.toLocaleString()} 張`;
+      const status = isDue ? '目前已達扣費門檻。' : '目前低於扣費門檻。';
+      thresholdInfo.textContent = `${status}第 ${(maxSafeShares + 1n).toLocaleString()} 張起達 NT$20,000。`;
     }
 
-    /**
-     * 預覽環境點擊贊助按鈕的友善提示
-     */
-    function showToast(e) {
-      // 若在預覽 iframe 中，顯示提示讓開發者知道連結運作正常
+    function showToast() {
       const toast = document.getElementById('toast');
       toast.classList.remove('opacity-0');
-      setTimeout(() => {
-        toast.classList.add('opacity-0');
-      }, 3000);
+      setTimeout(() => toast.classList.add('opacity-0'), 3000);
     }
 
     // 綁定即時監聽事件
@@ -911,7 +735,7 @@
     function parseAnnouncementText() {
       const text = (noticeTextarea.value || '').trim();
       if (!text) {
-        parserFeedback.innerHTML = '<span class="text-amber-600 font-medium">⚠️ 請先貼上投信或新聞的收益分配公告文字。</span>';
+        parserFeedback.innerHTML = '<span class="warning">⚠️ 請先貼上投信或新聞的收益分配公告文字。</span>';
         return;
       }
 
@@ -953,7 +777,7 @@
       }
 
       if (found54C === null && foundDividend === null) {
-        parserFeedback.innerHTML = '<span class="text-rose-600 font-medium">❌ 無法從文字中辨識出 54C 股利所得百分比，請確認內文包含如「54C 7.78%」或「股利所得 34.78%」。</span>';
+        parserFeedback.innerHTML = '<span class="error">❌ 無法從文字中辨識出 54C 股利所得百分比，請確認內文包含如「54C 7.78%」或「股利所得 34.78%」。</span>';
         return;
       }
 
@@ -968,7 +792,7 @@
       }
 
       calculate();
-      parserFeedback.innerHTML = `<span class="text-emerald-700 font-medium">✅ 已成功解析並帶入：${appliedNotes.join('、')}！</span>`;
+      parserFeedback.innerHTML = `<span class="success">✅ 已成功解析並帶入：${appliedNotes.join('、')}！</span>`;
     }
 
     // 綁定公告解析區收合/展開與按鈕事件
@@ -976,14 +800,14 @@
       const isHidden = parserPanel.classList.contains('hidden');
       parserPanel.classList.toggle('hidden');
       toggleParserBtn.setAttribute('aria-expanded', String(isHidden));
-      parserArrow.textContent = isHidden ? '▲ 收合' : '▼ 展開';
+      parserArrow.textContent = isHidden ? '收合' : '展開';
     });
 
     parseNoticeBtn.addEventListener('click', parseAnnouncementText);
 
     clearNoticeBtn.addEventListener('click', () => {
       noticeTextarea.value = '';
-      parserFeedback.textContent = '支援自動辨識「股利所得 / 54C」與「每股配息金額」。';
+      parserFeedback.textContent = '可辨識 54C 股利所得占比及每股配息。';
     });
 
     fillSampleNoticeBtn.addEventListener('click', () => {
