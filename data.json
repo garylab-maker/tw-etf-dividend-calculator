@@ -1,0 +1,18 @@
+{
+  "00878": {
+    "compositionDate": null,
+    "dividend": 1.25,
+    "exDate": "2026-11-17",
+    "source": "initial",
+    "status": "announced",
+    "taxableRatio": 7.78
+  },
+  "00919": {
+    "compositionDate": "2026-12-14",
+    "dividend": 1.25,
+    "exDate": "2026-12-16",
+    "source": "initial",
+    "status": "pending",
+    "taxableRatio": null
+  }
+}

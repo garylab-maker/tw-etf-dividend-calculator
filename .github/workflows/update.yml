@@ -1,0 +1,62 @@
+name: 更新 ETF 配息並發布網站
+
+on:
+  schedule:
+    - cron: '30 14 * * *'
+      timezone: Asia/Taipei
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - data.json
+      - update_etf.py
+      - .github/workflows/update.yml
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: etf-pages
+  cancel-in-progress: false
+
+jobs:
+  update-and-publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        if: github.event_name != 'push'
+        with:
+          python-version: '3.12'
+      - name: 取得最新配息與公告組成
+        if: github.event_name != 'push'
+        run: python update_etf.py
+      - name: 提交資料異動
+        if: github.event_name != 'push'
+        run: |
+          git add -- data.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '更新 ETF 配息資料'
+          git push origin HEAD:main
+      - uses: actions/configure-pages@v5
+      - name: 準備網站檔案
+        run: |
+          mkdir site
+          cp index.html data.json site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment

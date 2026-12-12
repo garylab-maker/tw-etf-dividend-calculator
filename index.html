@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>台股 ETF 股利與二代健保補充保費試算器</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts (Noto Sans TC 與 Inter) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 自定義滑桿樣式，提升跨瀏覽器與觸控體驗 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #2563eb;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background-color: #1d4ed8;
+    }
+    input[type="range"]:focus::-webkit-slider-thumb {
+      outline: 3px solid rgba(37, 99, 235, 0.3);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen py-6 px-4 sm:py-10">
+
+  <div class="max-w-xl mx-auto space-y-6">
+
+    <!-- 主試算卡片 -->
+    <main class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <!-- 頂部標題區塊 -->
+      <div class="bg-gradient-to-r from-slate-900 to-slate-800 px-6 py-6 text-white">
+        <div class="flex items-center gap-2.5 mb-1.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-500/20 text-blue-300 border border-blue-400/30">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+          </span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">台股 ETF 股利與二代健保試算器</h1>
+        </div>
+        <p class="text-slate-300 text-sm">快速計算單次配息實領金額，精準掌握避開 2.11% 補充保費的安全張數門檻。</p>
+      </div>
+
+      <!-- 表單輸入區塊 -->
+      <div class="p-6 space-y-5">
+
+        <!-- 0. 股票/ETF 代號自動查詢區塊 -->
+        <div class="bg-blue-50/70 rounded-xl p-4 border border-blue-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="stockIdInput" class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <span>🔍 查詢股票 / ETF 最新配息</span>
+            </label>
+            <span class="text-xs text-slate-500">資料來源：FinMind 公開資料庫</span>
+          </div>
+
+          <!-- 輸入框與查詢按鈕 -->
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="stockIdInput"
+              value="00919"
+              placeholder="輸入代號，如 00919 或 2330"
+              maxlength="10"
+              class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base font-bold uppercase text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
+            >
+            <button
+              type="button"
+              id="fetchBtn"
+              class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-sm px-4 py-2 rounded-xl shadow-sm transition cursor-pointer shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <span id="fetchBtnText">查詢最新資料</span>
+            </button>
+          </div>
+
+          <!-- 快速點擊標籤 -->
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span class="text-xs text-slate-500 mr-0.5">熱門 ETF：</span>
+            <button type="button" data-ticker="00919" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00919</button>
+            <button type="button" data-ticker="00878" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00878</button>
+            <button type="button" data-ticker="0056" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">0056</button>
+            <button type="button" data-ticker="00929" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00929</button>
+            <button type="button" data-ticker="00713" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00713</button>
+            <button type="button" data-ticker="00940" class="quick-ticker px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 transition cursor-pointer">00940</button>
+          </div>
+
+          <!-- 查詢狀態與資料基準提示 -->
+          <div id="fetchStatus" class="text-xs leading-relaxed text-slate-600 bg-white/80 rounded-lg p-2.5 border border-blue-100 hidden">
+          </div>
+
+          <!-- 歷史/各季配息組成快速切換區塊（當選取 00878 或 00919 時顯示） -->
+          <div id="quarterSelectorWrap" class="hidden pt-2 border-t border-blue-200/60 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">📅 2026 年各季配息紀錄切換（點選帶入真實數據）：</span>
+            </div>
+            <div id="quarterButtons" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+          </div>
+
+          <!-- 貼上投信公告文字自動解析功能（可收合/展開） -->
+          <div class="pt-2 border-t border-blue-200/60">
+            <button
+              type="button"
+              id="toggleParserBtn"
+              aria-expanded="false"
+              class="w-full flex items-center justify-between text-left text-xs font-bold text-blue-700 hover:text-blue-800 py-1.5 px-2.5 rounded-lg bg-white/90 border border-blue-200 hover:border-blue-300 transition cursor-pointer"
+            >
+              <span class="flex items-center gap-1.5">
+                <span>📋 貼上投信公告文字，自動抓取 54C 比例</span>
+              </span>
+              <span id="parserArrow" class="text-[10px] text-slate-500 transition-transform duration-200">▼ 展開</span>
+            </button>
+
+            <div id="parserPanel" class="hidden mt-2.5 bg-white rounded-xl p-3 border border-blue-200/80 space-y-2.5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-slate-600">從新聞或投信公告複製「收益分配組成」貼入下方：</span>
+                <button
+                  type="button"
+                  id="fillSampleNoticeBtn"
+                  class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 underline cursor-pointer shrink-0 ml-2"
+                >
+                  填入範例測試
+                </button>
+              </div>
+              <textarea
+                id="noticeTextarea"
+                rows="3"
+                placeholder="例如：本次配息 1.25 元，收益分配組成：已實現資本利得 92.00%、股利所得（54C）7.78%、海外營利所得 0.22%..."
+                class="w-full rounded-lg border border-slate-300 bg-slate-50/60 p-2.5 text-xs text-slate-800 focus:bg-white focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
+              ></textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="parserFeedback" class="text-xs text-slate-500 flex-1">
+                  支援自動辨識「股利所得 / 54C」與「每股配息金額」。
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    id="clearNoticeBtn"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+                  >
+                    清除
+                  </button>
+                  <button
+                    type="button"
+                    id="parseNoticeBtn"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 shadow-sm transition cursor-pointer"
+                  >
+                    一鍵解析並帶入
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1. 持有張數與 2. 每股配息並排（手機版自動堆疊） -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- 持有張數 -->
+          <div>
+            <label for="shares" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              持有張數 <span class="text-xs font-normal text-slate-500">(1張 = 1,000股)</span>
+            </label>
+            <div class="relative">
+              <input
+                type="number"
+                id="shares"
+                value="100"
+                min="0"
+                step="0.001"
+                inputmode="decimal"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
+              >
+              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 pointer-events-none">張</span>
+            </div>
+          </div>
+
+          <!-- 每股配息金額 -->
+          <div>
+            <label for="dividend" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              本次每股配息金額
+            </label>
+            <div class="relative">
+              <input
+                type="number"
+                id="dividend"
+                value="1.25"
+                min="0"
+                step="0.01"
+                inputmode="decimal"
+                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-base font-medium text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
+              >
+              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400 pointer-events-none">元</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 54C 股利所得占比拉桿、精準數字輸入框與情境模擬按鈕 -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/60 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <label for="taxableRatioInput" class="text-sm font-bold text-slate-800">
+                54C 股利所得占比（%）
+              </label>
+              <div class="text-xs text-slate-500 mt-0.5">
+                其他配息占比：<strong id="exemptRatioDisplay" class="text-emerald-600 font-bold">92.22%</strong>
+              </div>
+            </div>
+            <!-- 支援小數點兩位的精準輸入框 -->
+            <div class="relative w-28">
+              <input
+                type="number"
+                id="taxableRatioInput"
+                value="7.78"
+                min="0"
+                max="100"
+                step="0.01"
+                inputmode="decimal"
+                class="w-full rounded-xl border border-blue-300 bg-white px-3 py-1.5 pr-7 text-right text-base font-bold text-blue-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition"
+              >
+              <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 pointer-events-none">%</span>
+            </div>
+          </div>
+
+          <!-- 一鍵情境模擬快速切換按鈕（針對 54C 占比） -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-slate-500 mr-0.5">54C 情境模擬：</span>
+            <button type="button" data-tax-ratio="0" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">0% 54C</button>
+            <button type="button" data-tax-ratio="10" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">10% 54C</button>
+            <button type="button" data-tax-ratio="30" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">30% 54C</button>
+            <button type="button" data-tax-ratio="50" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">50% 54C</button>
+            <button type="button" data-tax-ratio="100" class="preset-ratio px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-500 hover:text-blue-600 active:bg-blue-50 transition cursor-pointer">100% 54C</button>
+          </div>
+
+          <input
+            type="range"
+            id="taxableRatioSlider"
+            min="0"
+            max="100"
+            step="0.01"
+            value="7.78"
+            class="w-full my-1"
+          >
+
+          <div class="flex justify-between text-xs text-slate-400">
+            <span>0% (全數免計健保)</span>
+            <span>50%</span>
+            <span>100% (全數應計健保)</span>
+          </div>
+
+          <p class="text-xs text-slate-500 leading-relaxed flex items-start gap-1.5 pt-1">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+            <span>本工具試算 <strong>54C 股利所得</strong>的補充保費。配息若含國內利息所得，須依利息所得規則另行判斷。當期配息組成可至<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline hover:text-blue-800">公開資訊觀測站</a>查詢。</span>
+          </p>
+        </div>
+
+        <!-- 4. 安全張數門檻提示橫幅 -->
+        <div id="thresholdBanner" class="rounded-xl bg-blue-50 border border-blue-200/80 p-4 flex items-start gap-3 transition-colors">
+          <div id="thresholdIcon" class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">
+            💡
+          </div>
+          <div id="thresholdInfo" class="text-sm text-blue-950 leading-relaxed">
+            計算中...
+          </div>
+        </div>
+
+        <!-- 5. 試算結果明細卡片 -->
+        <div class="rounded-xl bg-slate-900 text-white p-5 space-y-3.5 shadow-inner">
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 pb-1 border-b border-slate-800">
+            單次配息試算明細
+          </div>
+
+          <div class="flex justify-between items-center text-sm">
+            <span class="text-slate-300">配息總金額</span>
+            <span id="totalDiv" class="font-semibold text-white">0 元</span>
+          </div>
+
+          <div class="flex justify-between items-center text-sm">
+            <span class="text-slate-300">其他配息 <span class="text-xs text-slate-400">（54C 以外）</span></span>
+            <span id="exemptAmt" class="font-medium text-emerald-400">0 元</span>
+          </div>
+
+          <div class="flex justify-between items-center text-sm">
+            <span class="text-slate-300">54C 應計二代健保所得</span>
+            <span id="taxableAmt" class="font-medium text-amber-300">0 元</span>
+          </div>
+
+          <div class="flex justify-between items-center text-sm">
+            <span class="text-slate-300 flex items-center gap-1.5">
+              二代健保補充保費 <span class="text-xs px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">2.11%</span>
+            </span>
+            <span id="nhiFee" class="font-bold text-emerald-400">0 元</span>
+          </div>
+
+          <div class="pt-3.5 border-t border-slate-700/80 flex justify-between items-baseline">
+            <span class="text-base font-bold text-slate-100">扣除保費後實領金額</span>
+            <span id="netDiv" class="text-2xl font-extrabold text-blue-400 tracking-tight">0 元</span>
+          </div>
+        </div>
+
+      </div>
+    </main>
+
+    <!-- 6. 底部贊助區塊 -->
+    <section class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/80 p-6 text-center shadow-sm">
+      <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-100 text-amber-600 mb-2 text-lg">
+        ☕
+      </div>
+      <h2 class="text-base font-bold text-amber-950">這個小工具幫你省下計算時間了嗎？</h2>
+      <p class="text-xs sm:text-sm text-amber-800/90 mt-1 max-w-md mx-auto">
+        如果對你的存股與領息配置有幫助，歡迎請開發者喝杯咖啡，支持我持續維護與開發更多免費理財工具！
+      </p>
+      <div class="mt-4">
+        <a
+          href="https://portaly.cc/"
+          target="_blank"
+          rel="noopener noreferrer"
+          onclick="showToast(event)"
+          class="inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-bold text-sm px-6 py-3 rounded-xl shadow-sm hover:shadow transition cursor-pointer"
+        >
+          <span>請我喝杯咖啡</span>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+        </a>
+      </div>
+    </section>
+
+    <!-- 免責聲明頁尾 -->
+    <footer class="text-center text-xs text-slate-400 leading-relaxed px-2 pb-4">
+      註：依全民健康保險法規定，單次給付「股利所得（54C）」達新台幣 20,000 元（含）以上，需就源扣繳 2.11% 二代健保補充保費，計費金額以 1,000 萬元為上限，保費四捨五入至元。實際股利所得與扣繳金額以收益分配通知書為準。<br><a class="underline" href="https://www.nhi.gov.tw/ch/cp-4516-74b0f-2613-1.html">健保署計算公式</a> · <a class="underline" href="https://www.nhi.gov.tw/ch/cp-2947-71ec6-3150-1.html">保費進位規則</a>
+    </footer>
+
+  </div>
+
+  <!-- 預覽提示訊息框（無侵入式 Toast） -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50 whitespace-nowrap">
+    正式上線時，此按鈕將導向你的 Portaly 贊助頁面！
+  </div>
+
+  <script>
+    // 取得 DOM 元素
+    const stockIdInput = document.getElementById('stockIdInput');
+    const fetchBtn = document.getElementById('fetchBtn');
+    const fetchBtnText = document.getElementById('fetchBtnText');
+    const fetchStatus = document.getElementById('fetchStatus');
+    const quarterSelectorWrap = document.getElementById('quarterSelectorWrap');
+    const quarterButtons = document.getElementById('quarterButtons');
+    const toggleParserBtn = document.getElementById('toggleParserBtn');
+    const parserPanel = document.getElementById('parserPanel');
+    const parserArrow = document.getElementById('parserArrow');
+    const noticeTextarea = document.getElementById('noticeTextarea');
+    const parseNoticeBtn = document.getElementById('parseNoticeBtn');
+    const clearNoticeBtn = document.getElementById('clearNoticeBtn');
+    const fillSampleNoticeBtn = document.getElementById('fillSampleNoticeBtn');
+    const parserFeedback = document.getElementById('parserFeedback');
+    const sharesInput = document.getElementById('shares');
+    const dividendInput = document.getElementById('dividend');
+    const taxableRatioInput = document.getElementById('taxableRatioInput');
+    const taxableRatioSlider = document.getElementById('taxableRatioSlider');
+    const exemptRatioDisplay = document.getElementById('exemptRatioDisplay');
+    const thresholdBanner = document.getElementById('thresholdBanner');
+    const thresholdInfo = document.getElementById('thresholdInfo');
+
+    /**
+     * 內建 2026 年真實各季配息與組成資料庫（00878 與 00919）
+     * taxableRatio 為 54C 股利所得占比（%），非 54C 免計健保比例 = 100 - taxableRatio
+     */
+    const PRIORITY_ETF_DB = {
+      '00878': {
+        name: '國泰永續高股息',
+        records: [
+          {
+            id: '2026-11',
+            label: '2026 年 11 月',
+            badge: '初始參考值',
+            dividend: 1.25,
+            taxableRatio: 7.78,
+            status: 'confirmed',
+            detail: '2026 年 11 月（初始參考值）：每股配息 1.25 元，54C 試算值 7.78%。證交所公告的預估股利所得占比為 8.00%。'
+          },
+          {
+            id: '2026-08',
+            label: '2026 年 8 月',
+            badge: '已公告',
+            dividend: 1.01,
+            taxableRatio: 9.60,
+            status: 'confirmed',
+            detail: '2026 年 8 月（已公告）：配息 1.01 元｜54C 股利所得占比 9.60%（非 54C 免計健保占比 90.40%，含已實現資本利得 90.10% + 海外營利所得 0.30%）。'
+          },
+          {
+            id: '2026-05',
+            label: '2026 年 5 月',
+            badge: '已公告',
+            dividend: 0.66,
+            taxableRatio: 34.78,
+            status: 'confirmed',
+            detail: '2026 年 5 月（已公告）：配息 0.66 元｜54C 股利所得占比 34.78%（非 54C 免計健保占比 65.22%，含已實現資本利得 64.40% + 海外營利所得 0.82%）。'
+          }
+        ]
+      },
+      '00919': {
+        name: '群益台灣精選高息',
+        records: [
+          {
+            id: '2026-12',
+            label: '2026 年 12 月',
+            badge: '預計12/14公告',
+            dividend: 1.25,
+            taxableRatio: null,
+            status: 'pending',
+            pendingBanner: '預計 2026/12/14 公告配息組成。可自行輸入 54C 占比進行情境試算。',
+            detail: '2026 年 12 月（12/16 除息），每股配息預估 1.25 元。'
+          },
+          {
+            id: '2026-Q1Q3',
+            label: '2026 年前三季 (3/6/9月)',
+            badge: '已公告確定',
+            dividend: 0.72,
+            taxableRatio: 0,
+            status: 'confirmed',
+            detail: '2026 年前三季（3 月、6 月、9 月已公告）：76W 國內財產交易所得均占 100%，54C 股利所得占比 0%（全數免計二代健保補充保費）。'
+          }
+        ]
+      }
+    };
+
+    /**
+     * 其他熱門 ETF 歷史 54C 股利所得佔比參考庫（搭配 FinMind API 抓取最新配息）
+     */
+    const ETF_TAXABLE_DB = {
+      '0056':   { name: '元大高股息', taxableRatio: 50, fallbackDiv: 1.07, note: '歷史 54C 股利所得與資本利得各半，54C 占比約 45%~55%' },
+      '00929':  { name: '復華台灣科技優息', taxableRatio: 25, fallbackDiv: 0.11, note: '月配息結構中資本利得與平準金占比較高，54C 占比約 20%~30%' },
+      '00713':  { name: '元大台灣高息低波', taxableRatio: 45, fallbackDiv: 1.40, note: '歷史 54C 股利所得占比約 40%~50%' },
+      '00940':  { name: '元大台灣價值高息', taxableRatio: 30, fallbackDiv: 0.04, note: '近期配息組成中 54C 股利所得參考值約 30%' },
+      '00939':  { name: '統一台灣高息動能', taxableRatio: 35, fallbackDiv: 0.06, note: '近期配息組成 54C 股利所得參考值約 35%' },
+      '00918':  { name: '大華優利高填息30', taxableRatio: 40, fallbackDiv: 0.70, note: '近期配息組成 54C 股利所得參考值約 40%' },
+      '00915':  { name: '凱基優選高股息30', taxableRatio: 35, fallbackDiv: 0.75, note: '近期配息組成 54C 股利所得參考值約 35%' },
+      '006208': { name: '富邦台50', taxableRatio: 85, fallbackDiv: 0.90, note: '市值型 ETF 54C 股利所得占比較高，約 80%~90%' },
+      '0050':   { name: '元大台灣50', taxableRatio: 85, fallbackDiv: 1.00, note: '市值型 ETF 54C 股利所得占比較高，約 80%~90%' }
+    };
+
+    /**
+     * 渲染並套用內建重點 ETF（00878 / 00919）的指定季度紀錄
+     */
+    function applyPriorityRecord(stockId, recordIndex = 0) {
+      const etf = PRIORITY_ETF_DB[stockId];
+      if (!etf) return;
+
+      const record = etf.records[recordIndex] || etf.records[0];
+      dividendInput.value = record.dividend ?? '';
+      if (record.taxableRatio === null) {
+        taxableRatioInput.value = '';
+      } else {
+        setTaxableRatio(record.taxableRatio);
+      }
+
+      // 渲染季度切換按鈕列
+      quarterSelectorWrap.classList.remove('hidden');
+      quarterButtons.innerHTML = etf.records.map((rec, idx) => {
+        const isActive = idx === recordIndex;
+        const activeClass = isActive
+          ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+          : 'bg-white text-slate-700 border-slate-200 hover:border-blue-400';
+        const subBadgeClass = isActive
+          ? 'bg-blue-500 text-white'
+          : (rec.status === 'pending' ? 'bg-orange-100 text-orange-800' : 'bg-emerald-100 text-emerald-800');
+
+        return `
+          <button type="button" data-q-idx="${idx}" class="quarter-btn flex flex-col items-start p-2.5 rounded-xl border text-left transition cursor-pointer ${activeClass}">
+            <div class="flex items-center justify-between w-full gap-1">
+              <span class="text-xs font-bold">${rec.label}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded font-semibold ${subBadgeClass}">${rec.badge}</span>
+            </div>
+            <div class="text-xs mt-1 opacity-90">
+              配 <strong>${rec.dividend === null ? '待公告' : rec.dividend + ' 元'}</strong>｜54C <strong>${rec.taxableRatio === null ? '待公告' : rec.taxableRatio + '%'}</strong>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // 綁定季度按鈕點擊事件
+      quarterButtons.querySelectorAll('.quarter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.getAttribute('data-q-idx'), 10);
+          applyPriorityRecord(stockId, idx);
+        });
+      });
+
+      // 顯示狀態提示卡片
+      const pendingHtml = record.pendingBanner
+        ? `<div class="my-1.5"><span class="inline-block px-2.5 py-1 rounded-md text-xs font-bold bg-orange-100 text-orange-800 border border-orange-300">${record.pendingBanner}</span></div>`
+        : '';
+
+      showFetchStatus(
+        `<div class="font-bold text-slate-900 text-sm">${stockId} ${etf.name}｜${record.label}</div>
+         ${pendingHtml}
+         <div class="text-slate-700 mt-1">${record.detail}</div>
+         <div class="mt-1">請以投信當期公告及收益分配通知書為準。</div>`,
+        record.status === 'pending' ? 'pending' : 'success'
+      );
+
+      calculate();
+    }
+
+    /**
+     * 同步設定 54C 股利所得占比（數字輸入框 + 滑桿 + 非 54C 百分比顯示）
+     */
+    function setTaxableRatio(val) {
+      const clamped = Math.min(100, Math.max(0, Number(parseFloat(val) || 0)));
+      const rounded = Math.round(clamped * 100) / 100;
+      taxableRatioInput.value = rounded;
+      taxableRatioSlider.value = rounded;
+      const exempt = Math.round((100 - rounded) * 100) / 100;
+      exemptRatioDisplay.textContent = exempt.toFixed(2).replace(/\.00$/, '') + '%';
+    }
+
+    /**
+     * 優先比對內建 2026 真實資料庫，若無則串接 FinMind 免費公開 API 抓取最新現金股利
+     */
+    function loadPublishedData() {
+      if (location.protocol === 'file:') return Promise.resolve();
+      return fetch('./data.json', { cache: 'no-cache' })
+        .then(response => {
+          if (!response.ok) throw new Error('無法讀取配息資料');
+          return response.json();
+        })
+        .then(data => {
+          for (const [ticker, etf] of Object.entries(PRIORITY_ETF_DB)) {
+            const entry = data?.[ticker];
+            if (!entry || !/^\d{4}-\d{2}-\d{2}$/.test(entry.exDate) ||
+                !['pending', 'announced'].includes(entry.status) ||
+                !(entry.dividend === null || Number.isFinite(entry.dividend) && entry.dividend >= 0) ||
+                !(entry.taxableRatio === null || Number.isFinite(entry.taxableRatio) &&
+                  entry.taxableRatio >= 0 && entry.taxableRatio <= 100)) continue;
+
+            const period = entry.exDate.slice(0, 7);
+            const [year, month] = period.split('-');
+            const announcement = /^\d{4}-\d{2}-\d{2}$/.test(entry.compositionDate)
+              ? `預計 ${entry.compositionDate} 公告配息組成。` : '配息組成等待公告。';
+            const sourceLabel = entry.source === 'twse' ? '證交所公告' : '初始參考值';
+            const ratioNote = entry.source === 'initial' && ticker === '00878' && period === '2026-11'
+              ? '。證交所公告的預估股利所得占比為 8.00%' : '';
+            const disclosureUrl = `https://www.twse.com.tw/zh/ETFortune/dividendList?stkNo=${ticker}&amp;startDate=${year}&amp;endDate=${year}`;
+            const amount = entry.dividend === null ? '每股配息待公告' :
+              `每股配息${entry.status === 'pending' ? '暫估' : ''} ${entry.dividend} 元`;
+            const published = {
+              id: period,
+              label: `${year} 年 ${Number(month)} 月`,
+              status: entry.status,
+              badge: entry.status === 'pending' ? '待公告' : sourceLabel,
+              dividend: entry.dividend,
+              taxableRatio: entry.taxableRatio,
+              pendingBanner: entry.status === 'pending'
+                ? announcement + ' 可自行輸入 54C 占比進行情境試算。' : '',
+              detail: `${entry.exDate} 除息，${amount}${ratioNote}。<br><a href="${disclosureUrl}" target="_blank" rel="noopener noreferrer" class="underline">查看證交所配息與組成</a>`
+            };
+            etf.records = [published, ...etf.records.filter(record => record.id !== period)];
+          }
+        })
+        .catch(() => {
+          // Bundled reference records also support offline preview.
+        });
+    }
+
+    const publishedData = loadPublishedData();
+
+    async function fetchDividendData(rawId) {
+      const stockId = (rawId || stockIdInput.value || '').trim().toUpperCase();
+      if (!/^[0-9][0-9A-Z]{3,9}$/.test(stockId)) {
+        showFetchStatus('⚠️ 請先輸入股票或 ETF 代號（例如 00878、00919 或 2330）。', 'warn');
+        return;
+      }
+
+      stockIdInput.value = stockId;
+
+      // 更新熱門 ETF 按鈕高亮
+      document.querySelectorAll('.quick-ticker').forEach(btn => {
+        if (btn.getAttribute('data-ticker') === stockId) {
+          btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+          btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+        } else {
+          btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+          btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+        }
+      });
+
+      // 1. 優先檢查內建 2026 真實資料庫（00878 / 00919）
+      if (PRIORITY_ETF_DB[stockId]) {
+        await publishedData;
+        applyPriorityRecord(stockId, 0);
+        return;
+      }
+
+      // 非內建多季資料庫時隱藏季度選擇器
+      quarterSelectorWrap.classList.add('hidden');
+      setLoading(true);
+
+      // 2. 判斷其他 ETF 參考庫 vs 一般個股（100% 54C）
+      const etfProfile = ETF_TAXABLE_DB[stockId];
+      let targetTaxableRatio = 100;
+      let displayName = stockId;
+      let ratioReason = '';
+
+      if (etfProfile) {
+        targetTaxableRatio = etfProfile.taxableRatio;
+        displayName = `${stockId} ${etfProfile.name}`;
+        ratioReason = `已自動帶入歷史 54C 股利所得占比參考值 <strong>${targetTaxableRatio}%</strong>（${etfProfile.note}）。`;
+      } else if (stockId.startsWith('00')) {
+        targetTaxableRatio = 50;
+        ratioReason = `偵測為 ETF 代號，暫帶入預設 54C 占比 <strong>50%</strong>，建議至投信官網或<a href="https://mops.twse.com.tw/" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline">公開資訊觀測站</a>確認當期 54C 比例後微調。`;
+      } else {
+        targetTaxableRatio = 100;
+        ratioReason = `一般個股無平準金/資本利得免稅項目（<strong>54C 占比 100%</strong>，全數計入二代健保補充保費計算）。`;
+      }
+
+      setTaxableRatio(targetTaxableRatio);
+
+      // 3. 串接 FinMind API 抓取 2025-01-01 起最新一筆現金股利
+      try {
+        const url = `https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockDividend&data_id=${encodeURIComponent(stockId)}&start_date=2025-01-01`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('網路回應異常');
+
+        const result = await response.json();
+        const records = Array.isArray(result.data) ? result.data : [];
+
+        const cashRecords = records
+          .map(item => {
+            const earnings = parseFloat(item.cash_earnings_distribution ?? item.CashEarningsDistribution) || 0;
+            const surplus = parseFloat(item.cash_statutory_surplus ?? item.CashStatutorySurplusDistribution) || 0;
+            const totalCash = Number((earnings + surplus).toFixed(4));
+            const exDate = item.cash_ex_dividend_trading_date || item.CashExDividendTradingDate || item.date || '';
+            return { totalCash, exDate: /^d{4}-d{2}-d{2}$/.test(exDate) ? exDate : '' };
+          })
+          .filter(item => item.totalCash > 0)
+          .sort((a, b) => (a.exDate < b.exDate ? 1 : -1));
+
+        if (cashRecords.length > 0) {
+          const latest = cashRecords[0];
+          dividendInput.value = latest.totalCash;
+          const dateLabel = latest.exDate ? `（除息日：${latest.exDate}）` : '';
+          showFetchStatus(
+            `<div class="font-bold text-slate-900 text-sm">${displayName}｜最新配息 ${latest.totalCash} 元${dateLabel}</div>
+             <div class="mt-1">${ratioReason}</div>`,
+            'success'
+          );
+        } else {
+          if (etfProfile && etfProfile.fallbackDiv) {
+            dividendInput.value = etfProfile.fallbackDiv;
+          }
+          showFetchStatus(
+            `<div class="font-bold text-slate-900 text-sm">${displayName}｜查無近期 API 配息紀錄</div>
+             <div class="mt-1">公開資料庫暫無近期現金股利紀錄，已保留參考數值，請手動確認「本次每股配息金額」。<br>${ratioReason}</div>`,
+            'info'
+          );
+        }
+      } catch (err) {
+        if (etfProfile && etfProfile.fallbackDiv) {
+          dividendInput.value = etfProfile.fallbackDiv;
+        }
+        showFetchStatus(
+          `<div class="font-bold text-slate-900 text-sm">${displayName}｜外部資料庫連線受限</div>
+           <div class="mt-1">目前無法連線至 FinMind API，已帶入參考數值，請手動輸入「本次每股配息金額」。<br>${ratioReason}</div>`,
+          'warn'
+        );
+      } finally {
+        setLoading(false);
+        calculate();
+      }
+    }
+
+    /**
+     * 更新查詢按鈕載入狀態
+     */
+    function setLoading(isLoading) {
+      fetchBtn.disabled = isLoading;
+      fetchBtnText.textContent = isLoading ? '查詢中...' : '查詢最新資料';
+    }
+
+    /**
+     * 顯示查詢狀態與免稅佔比說明框
+     */
+    function showFetchStatus(htmlMsg, type = 'info') {
+      fetchStatus.classList.remove(
+        'hidden',
+        'border-blue-100',
+        'border-emerald-200',
+        'border-amber-200',
+        'border-orange-300',
+        'bg-white/80',
+        'bg-emerald-50/70',
+        'bg-amber-50/70',
+        'bg-orange-50/90'
+      );
+      if (type === 'success') {
+        fetchStatus.classList.add('border-emerald-200', 'bg-emerald-50/70');
+      } else if (type === 'pending') {
+        fetchStatus.classList.add('border-orange-300', 'bg-orange-50/90');
+      } else if (type === 'warn') {
+        fetchStatus.classList.add('border-amber-200', 'bg-amber-50/70');
+      } else {
+        fetchStatus.classList.add('border-blue-100', 'bg-white/80');
+      }
+      fetchStatus.innerHTML = htmlMsg;
+    }
+
+    /**
+     * 格式化金額顯示（四捨五入至整數並加上千分位）
+     */
+    const scale = 1_000_000n;
+    const incomeScale = scale * scale * 100n;
+    const threshold = 20_000n * incomeScale;
+    const cap = 10_000_000n * incomeScale;
+    const moneyFormatter = new Intl.NumberFormat("zh-TW");
+
+    function formatMoney(amount, unit = incomeScale) {
+      const whole = moneyFormatter.format(amount / unit);
+      const fraction = (amount % unit).toString()
+        .padStart(unit.toString().length - 1, "0").replace(/0+$/, "");
+      return whole + (fraction ? "." + fraction : "") + " 元";
+    }
+
+    /**
+     * 核心試算邏輯（以 54C 股利所得占比為主軸）
+     */
+    function calculate() {
+      // 1. 取得並驗證輸入數值
+      const totalShares = BigInt(Math.max(0, Math.round((Number(sharesInput.value) || 0) * 1_000)));
+      const dividend = Math.max(0, parseFloat(dividendInput.value) || 0);
+      const taxablePct = Math.min(100, Math.max(0, parseFloat(taxableRatioInput.value) || 0));
+      const exemptPct = Math.round((100 - taxablePct) * 100) / 100;
+
+      if (taxableRatioInput.value === '' || dividendInput.value === '') {
+        exemptRatioDisplay.textContent = '—';
+        const total = totalShares * BigInt(Math.round(dividend * Number(scale))) * scale * 100n;
+        document.getElementById('totalDiv').textContent = dividendInput.value === '' ? '—' : formatMoney(total);
+        for (const id of ['exemptAmt', 'taxableAmt', 'nhiFee', 'netDiv']) {
+          document.getElementById(id).textContent = '—';
+        }
+        document.querySelectorAll('.preset-ratio').forEach(button => {
+          button.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+          button.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+        });
+        thresholdBanner.className = 'rounded-xl bg-amber-50 border border-amber-200 p-4 flex items-start gap-3';
+        thresholdInfo.className = 'text-sm text-amber-950 leading-relaxed';
+        thresholdInfo.textContent = '請輸入每股配息與 54C 股利所得占比，即可試算補充保費和最大免扣張數。';
+        return;
+      }
+
+      // 同步非 54C 百分比顯示與情境按鈕高亮狀態
+      exemptRatioDisplay.textContent = exemptPct.toFixed(2).replace(/\.00$/, '') + '%';
+      document.querySelectorAll('.preset-ratio').forEach(btn => {
+        const btnRatio = parseFloat(btn.getAttribute('data-tax-ratio'));
+        if (Math.abs(btnRatio - taxablePct) < 0.001) {
+          btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+          btn.classList.add('bg-blue-600', 'text-white', 'border-blue-600');
+        } else {
+          btn.classList.remove('bg-blue-600', 'text-white', 'border-blue-600');
+          btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+        }
+      });
+
+      // 2. 計算各項金額
+      const dividendUnits = BigInt(Math.round(dividend * Number(scale)));
+      const ratioUnits = BigInt(Math.round(taxablePct * Number(scale)));
+      const incomePerShare = dividendUnits * ratioUnits;
+      const totalDiv = totalShares * dividendUnits * scale * 100n;
+      const taxableAmt = totalShares * incomePerShare;
+      const exemptAmt = totalDiv - taxableAmt;
+
+      // 達門檻才按費基計算，並將保費四捨五入至元。
+      let nhiFee = 0n;
+      if (taxableAmt >= threshold) {
+        const feeBase = taxableAmt > cap ? cap : taxableAmt;
+        const feeDivisor = incomeScale * 10_000n;
+        nhiFee = (feeBase * 211n + feeDivisor / 2n) / feeDivisor;
+      }
+
+      const netDiv = totalDiv - nhiFee * incomeScale;
+
+      // 4. 更新試算結果卡片 UI
+      document.getElementById('totalDiv').textContent = formatMoney(totalDiv);
+      document.getElementById('exemptAmt').textContent = formatMoney(exemptAmt);
+      document.getElementById('taxableAmt').textContent = formatMoney(taxableAmt);
+
+      const nhiEl = document.getElementById('nhiFee');
+      if (nhiFee > 0) {
+        nhiEl.textContent = '-' + formatMoney(nhiFee, 1n);
+        nhiEl.className = 'font-bold text-orange-400';
+      } else {
+        nhiEl.textContent = '0 元 (免扣)';
+        nhiEl.className = 'font-bold text-emerald-400';
+      }
+
+      document.getElementById('netDiv').textContent = formatMoney(netDiv);
+
+      // 5. 反推安全張數門檻並更新橫幅
+      if (incomePerShare === 0n) {
+        thresholdBanner.className = 'rounded-xl bg-emerald-50 border border-emerald-200/80 p-4 flex items-start gap-3 transition-colors';
+        thresholdInfo.className = 'text-sm text-emerald-950 leading-relaxed';
+        thresholdInfo.innerHTML = '目前設定下，每股 54C 股利所得為 0 元，<strong>免扣張數不限</strong>。';
+      } else {
+        const maxSafeShares = (threshold - 1n) / (incomePerShare * 1_000n);
+
+        if (taxableAmt >= threshold) {
+          thresholdBanner.className = 'rounded-xl bg-orange-50 border border-orange-200/80 p-4 flex items-start gap-3 transition-colors';
+          thresholdInfo.className = 'text-sm text-orange-950 leading-relaxed';
+          thresholdInfo.innerHTML = `⚠️ 已達扣費門檻！依目前 54C 占比（${taxablePct}%），單次領息最多持有 <strong class="underline decoration-orange-400">${maxSafeShares.toLocaleString()} 張</strong> 可免扣補充保費；從第 <strong>${(maxSafeShares + 1n).toLocaleString()} 張</strong> 起按適用費基扣繳 2.11%。`;
+        } else {
+          thresholdBanner.className = 'rounded-xl bg-blue-50 border border-blue-200/80 p-4 flex items-start gap-3 transition-colors';
+          thresholdInfo.className = 'text-sm text-blue-950 leading-relaxed';
+          thresholdInfo.innerHTML = `✅ 目前在安全範圍內！依此 54C 占比（${taxablePct}%），單次領息最多可持有 <strong class="text-blue-700 font-bold">${maxSafeShares.toLocaleString()} 張</strong>（54C 所得未滿 2 萬元）免扣補充保費；第 <strong>${(maxSafeShares + 1n).toLocaleString()} 張</strong> 起將開始扣繳。`;
+        }
+      }
+    }
+
+    /**
+     * 預覽環境點擊贊助按鈕的友善提示
+     */
+    function showToast(e) {
+      // 若在預覽 iframe 中，顯示提示讓開發者知道連結運作正常
+      const toast = document.getElementById('toast');
+      toast.classList.remove('opacity-0');
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 3000);
+    }
+
+    // 綁定即時監聽事件
+    sharesInput.addEventListener('input', calculate);
+    dividendInput.addEventListener('input', calculate);
+
+    // 54C 數字輸入框與滑桿雙向連動
+    taxableRatioInput.addEventListener('input', () => {
+      const val = Math.min(100, Math.max(0, parseFloat(taxableRatioInput.value) || 0));
+      taxableRatioSlider.value = val;
+      calculate();
+    });
+
+    taxableRatioSlider.addEventListener('input', () => {
+      taxableRatioInput.value = parseFloat(taxableRatioSlider.value);
+      calculate();
+    });
+
+    // 綁定查詢按鈕與 Enter 鍵
+    fetchBtn.addEventListener('click', () => fetchDividendData());
+    stockIdInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        fetchDividendData();
+      }
+    });
+
+    // 綁定熱門 ETF 快速點擊標籤
+    document.querySelectorAll('.quick-ticker').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ticker = btn.getAttribute('data-ticker');
+        stockIdInput.value = ticker;
+        fetchDividendData(ticker);
+      });
+    });
+
+    // 綁定一鍵 54C 情境模擬按鈕
+    document.querySelectorAll('.preset-ratio').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ratio = parseFloat(btn.getAttribute('data-tax-ratio'));
+        setTaxableRatio(ratio);
+        calculate();
+      });
+    });
+
+    /**
+     * 貼上投信公告文字自動解析邏輯（支援正規表示法擷取 54C 占比與配息金額）
+     */
+    function parseAnnouncementText() {
+      const text = (noticeTextarea.value || '').trim();
+      if (!text) {
+        parserFeedback.innerHTML = '<span class="text-amber-600 font-medium">⚠️ 請先貼上投信或新聞的收益分配公告文字。</span>';
+        return;
+      }
+
+      let found54C = null;
+      let foundDividend = null;
+
+      // 1. 嘗試比對 54C / 股利所得百分比（支援多種常見新聞與投信公告寫法）
+      const patterns54C = [
+        /(?:54C|股利所得)[^0-9%％]{0,18}?(\d+(?:\.\d+)?)\s*[%％]/i,
+        /(\d+(?:\.\d+)?)\s*[%％][^。；\n]{0,12}?(?:54C|股利所得)/i
+      ];
+
+      for (const regex of patterns54C) {
+        const match = text.match(regex);
+        if (match && match[1] !== undefined) {
+          const val = parseFloat(match[1]);
+          if (!isNaN(val) && val >= 0 && val <= 100) {
+            found54C = val;
+            break;
+          }
+        }
+      }
+
+      // 2. 若無直接寫出 54C，但有寫出「已實現資本利得 / 76W / 收益平準金」100%，推算 54C 為 0%
+      if (found54C === null) {
+        const fullExemptMatch = text.match(/(?:已實現資本利得|76W|國內財產交易所得|收益平準金)[^0-9%％]{0,18}?100(?:\.0+)?\s*[%％]/i);
+        if (fullExemptMatch) {
+          found54C = 0;
+        }
+      }
+
+      // 3. 嘗試順便抓取每股配息金額（例如：「配息 1.25 元」、「配發 0.72 元」）
+      const divMatch = text.match(/(?:配息|配發|發放|現金股利)[^0-9]{0,10}?(\d+(?:\.\d+)?)\s*元/i);
+      if (divMatch && divMatch[1] !== undefined) {
+        const divVal = parseFloat(divMatch[1]);
+        if (!isNaN(divVal) && divVal > 0 && divVal < 100) {
+          foundDividend = divVal;
+        }
+      }
+
+      if (found54C === null && foundDividend === null) {
+        parserFeedback.innerHTML = '<span class="text-rose-600 font-medium">❌ 無法從文字中辨識出 54C 股利所得百分比，請確認內文包含如「54C 7.78%」或「股利所得 34.78%」。</span>';
+        return;
+      }
+
+      const appliedNotes = [];
+      if (found54C !== null) {
+        setTaxableRatio(found54C);
+        appliedNotes.push(`54C 占比 <strong>${found54C}%</strong>`);
+      }
+      if (foundDividend !== null) {
+        dividendInput.value = foundDividend;
+        appliedNotes.push(`每股配息 <strong>${foundDividend} 元</strong>`);
+      }
+
+      calculate();
+      parserFeedback.innerHTML = `<span class="text-emerald-700 font-medium">✅ 已成功解析並帶入：${appliedNotes.join('、')}！</span>`;
+    }
+
+    // 綁定公告解析區收合/展開與按鈕事件
+    toggleParserBtn.addEventListener('click', () => {
+      const isHidden = parserPanel.classList.contains('hidden');
+      parserPanel.classList.toggle('hidden');
+      toggleParserBtn.setAttribute('aria-expanded', String(isHidden));
+      parserArrow.textContent = isHidden ? '▲ 收合' : '▼ 展開';
+    });
+
+    parseNoticeBtn.addEventListener('click', parseAnnouncementText);
+
+    clearNoticeBtn.addEventListener('click', () => {
+      noticeTextarea.value = '';
+      parserFeedback.textContent = '支援自動辨識「股利所得 / 54C」與「每股配息金額」。';
+    });
+
+    fillSampleNoticeBtn.addEventListener('click', () => {
+      noticeTextarea.value = '公告：本次每受益權單位實際配發金額 1.25 元，收益分配組成占比為：已實現資本利得（76W）92.00%、股利所得（54C）7.78%、海外營利所得 0.22%。';
+      parseAnnouncementText();
+    });
+
+    // 頁面載入完成後自動載入預設的 00878 最新 2026 年 11 月真實配息與組成
+    window.addEventListener('DOMContentLoaded', () => {
+      fetchDividendData('00878');
+    });
+  </script>
+</body>
+</html>
