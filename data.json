@@ -10,11 +10,13 @@
     "taxableRatio": 8.0
   },
   "00919": {
+    "announcementIndex": "https://mops.twse.com.tw/mops/web/t108sb30",
     "compositionDate": "2026-12-14",
     "dividend": 1.25,
     "exDate": "2026-12-16",
-    "source": "initial",
-    "status": "pending",
-    "taxableRatio": null
+    "source": "twse",
+    "sourceUrl": "https://www.twse.com.tw/zh/ETFortune/dividendList?endDate=2026&startDate=2025&stkNo=00919",
+    "status": "announced",
+    "taxableRatio": 0.0
   }
 }
